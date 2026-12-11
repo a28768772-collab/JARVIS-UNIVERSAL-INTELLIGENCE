@@ -3,22 +3,26 @@ package com.jarvis.universal
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import java.io.File
 
 class MainActivity : Activity() {
 
     private lateinit var voice: JarvisVoice
     private lateinit var speech: JarvisSpeech
+    private lateinit var brain: JarvisBrain
+
     private lateinit var status: TextView
     private lateinit var conversation: TextView
+    private lateinit var questionInput: EditText
 
     companion object {
         private const val REQUEST_MODEL = 200
@@ -29,53 +33,71 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         voice = JarvisVoice(this)
+        brain = JarvisBrain(this)
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(24, 30, 24, 30)
+            setPadding(24, 24, 24, 24)
             setBackgroundColor(Color.rgb(5, 12, 28))
         }
 
         val title = TextView(this).apply {
             text = "J.A.R.V.I.S"
-            textSize = 36f
+            textSize = 34f
             gravity = Gravity.CENTER
             setTextColor(Color.CYAN)
         }
 
         val subtitle = TextView(this).apply {
             text = "UNIVERSAL INTELLIGENCE"
-            textSize = 16f
+            textSize = 15f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
         }
 
         status = TextView(this).apply {
-            text = "\nSYSTEM READY"
-            textSize = 18f
+            text = "SYSTEM READY"
+            textSize = 17f
             gravity = Gravity.CENTER
             setTextColor(Color.GREEN)
         }
 
         conversation = TextView(this).apply {
-            text = "\nसर, मैं आपकी सेवा में तैयार हूँ।"
-            textSize = 17f
+            text = "सर, मैं आपकी सेवा में तैयार हूँ।"
+            textSize = 16f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
         }
 
+        questionInput = EditText(this).apply {
+            hint = "अपना सवाल लिखें..."
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.LTGRAY)
+            setSingleLine(false)
+        }
+
+        val askButton = Button(this).apply {
+            text = "ASK JARVIS"
+            setOnClickListener {
+                val question = questionInput.text.toString().trim()
+
+                if (question.isNotEmpty()) {
+                    questionInput.text.clear()
+                    askJarvis(question)
+                }
+            }
+        }
+
         val importButton = Button(this).apply {
-            text = "📁 IMPORT AI MODEL"
-            textSize = 17f
+            text = "IMPORT AI MODEL"
             setOnClickListener {
                 openModelPicker()
             }
         }
 
         val micButton = Button(this).apply {
-            text = "🎙 START LISTENING"
-            textSize = 17f
+            text = "START LISTENING"
             setOnClickListener {
                 startVoice()
             }
@@ -85,6 +107,8 @@ class MainActivity : Activity() {
         layout.addView(subtitle)
         layout.addView(status)
         layout.addView(conversation)
+        layout.addView(questionInput)
+        layout.addView(askButton)
         layout.addView(importButton)
         layout.addView(micButton)
 
@@ -93,17 +117,40 @@ class MainActivity : Activity() {
         speech = JarvisSpeech(
             this,
             onResult = { command ->
-                conversation.text = "आप: $command"
-
-                val reply = "जी सर, मैंने आपकी बात सुनी।"
-                conversation.append("\n\nJARVIS: $reply")
-                status.text = "VOICE RECEIVED"
-                voice.speak(reply)
+                askJarvis(command)
             },
             onError = { error ->
                 status.text = error
             }
         )
+
+        val modelFile = File(
+            filesDir,
+            "models/jarvis.litertlm"
+        )
+
+        if (modelFile.exists()) {
+            loadBrain()
+        }
+    }
+
+    private fun loadBrain() {
+        status.text = "LOADING AI MODEL..."
+
+        brain.initialize { message ->
+            status.text = message
+        }
+    }
+
+    private fun askJarvis(question: String) {
+        status.text = "JARVIS THINKING..."
+        conversation.text = "आप: $question"
+
+        brain.ask(question) { answer ->
+            conversation.text = "JARVIS: $answer"
+            status.text = "RESPONSE READY"
+            voice.speak(answer)
+        }
     }
 
     private fun openModelPicker() {
@@ -138,16 +185,12 @@ class MainActivity : Activity() {
 
                 runOnUiThread {
                     if (success) {
-                        status.text = "MODEL IMPORTED"
                         conversation.text =
-                            "मॉडल सफलतापूर्वक कॉपी हो गया।"
-                        Toast.makeText(
-                            this,
-                            "AI Model Imported",
-                            Toast.LENGTH_LONG
-                        ).show()
+                            "मॉडल कॉपी हो गया। अब लोड कर रहा हूँ।"
+                        loadBrain()
                     } else {
                         status.text = "MODEL IMPORT FAILED"
+
                         Toast.makeText(
                             this,
                             "मॉडल कॉपी नहीं हो पाया।",
@@ -162,7 +205,7 @@ class MainActivity : Activity() {
     private fun startVoice() {
         if (checkSelfPermission(
                 Manifest.permission.RECORD_AUDIO
-            ) != PackageManager.PERMISSION_GRANTED
+            ) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
             requestPermissions(
                 arrayOf(Manifest.permission.RECORD_AUDIO),
@@ -188,7 +231,8 @@ class MainActivity : Activity() {
 
         if (requestCode == REQUEST_MIC &&
             grantResults.isNotEmpty() &&
-            grantResults[0] == PackageManager.PERMISSION_GRANTED
+            grantResults[0] ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
             startVoice()
         } else if (requestCode == REQUEST_MIC) {
@@ -203,6 +247,10 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         if (::speech.isInitialized) {
             speech.stopListening()
+        }
+
+        if (::brain.isInitialized) {
+            brain.close()
         }
 
         if (::voice.isInitialized) {
