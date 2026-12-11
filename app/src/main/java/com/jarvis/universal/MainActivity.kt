@@ -89,6 +89,14 @@ class MainActivity : Activity() {
             }
         }
 
+        val downloadButton = Button(this).apply {
+            text = "DOWNLOAD AI MODEL"
+            setOnClickListener {
+                status.text = "OPENING MODEL DOWNLOAD..."
+                JarvisModelDownloader.openDownloadPage(this@MainActivity)
+            }
+        }
+
         val importButton = Button(this).apply {
             text = "IMPORT AI MODEL"
             setOnClickListener {
@@ -109,6 +117,7 @@ class MainActivity : Activity() {
         layout.addView(conversation)
         layout.addView(questionInput)
         layout.addView(askButton)
+        layout.addView(downloadButton)
         layout.addView(importButton)
         layout.addView(micButton)
 
