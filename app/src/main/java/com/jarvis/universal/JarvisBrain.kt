@@ -11,7 +11,7 @@ import java.util.concurrent.Executors
 class JarvisBrain(context: Context) {
 
     private val appContext = context.applicationContext
-    private val mainHandler = Handler(Looper.getMainLooper())
+    private val handler = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
 
     private var engine: Engine? = null
@@ -29,8 +29,8 @@ class JarvisBrain(context: Context) {
                     "models/jarvis.litertlm"
                 )
 
-                if (!modelFile.exists()) {
-                    mainHandler.post {
+                if (!modelFile.exists() || modelFile.length() == 0L) {
+                    handler.post {
                         onStatus("AI MODEL NOT FOUND")
                     }
                     return@execute
@@ -52,14 +52,14 @@ class JarvisBrain(context: Context) {
                 conversation = newConversation
                 ready = true
 
-                mainHandler.post {
-                    onStatus("JARVIS AI BRAIN READY")
+                handler.post {
+                    onStatus("JARVIS AI READY")
                 }
 
             } catch (e: Exception) {
                 ready = false
 
-                mainHandler.post {
+                handler.post {
                     onStatus(
                         "AI ERROR: ${e.message ?: "Unknown error"}"
                     )
@@ -74,7 +74,7 @@ class JarvisBrain(context: Context) {
     ) {
         executor.execute {
             if (!ready || conversation == null) {
-                mainHandler.post {
+                handler.post {
                     onAnswer("जी सर, AI मॉडल अभी तैयार नहीं है।")
                 }
                 return@execute
@@ -84,13 +84,17 @@ class JarvisBrain(context: Context) {
                 val response =
                     conversation!!.sendMessage(question)
 
-                mainHandler.post {
-                    onAnswer(response.toString())
+                val answer = response.text
+
+                handler.post {
+                    onAnswer(answer)
                 }
 
             } catch (e: Exception) {
-                mainHandler.post {
-                    onAnswer("जी सर, जवाब बनाने में समस्या हुई।")
+                handler.post {
+                    onAnswer(
+                        "जी सर, जवाब बनाने में समस्या हुई।"
+                    )
                 }
             }
         }
