@@ -27,6 +27,6 @@ android {
 
 dependencies {
     implementation(
-        "com.google.ai.edge.litertlm:litertlm-android:latest.release"
+        "com.google.ai.edge.litertlm:litertlm-android:0.16.1"
     )
 }
