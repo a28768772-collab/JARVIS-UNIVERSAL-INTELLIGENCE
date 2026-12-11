@@ -83,8 +83,22 @@ class JarvisBrain(context: Context) {
             }
 
             try {
+                val hindiPrompt = """
+                    You are JARVIS, a helpful Android assistant.
+                    Always reply in simple, natural Hindi.
+                    Use Devanagari script.
+                    Do not reply in English unless the user
+                    specifically requests English.
+                    Keep answers clear and concise.
+                    If you do not know something, say so honestly.
+
+                    User question: $question
+
+                    JARVIS answer in Hindi:
+                """.trimIndent()
+
                 val response =
-                    conversation!!.sendMessage(question)
+                    conversation!!.sendMessage(hindiPrompt)
 
                 val answer = response.toString()
 
