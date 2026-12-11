@@ -2,9 +2,11 @@ package com.jarvis.universal
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Bundle
 import android.graphics.Color
+import android.net.Uri
+import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
@@ -15,9 +17,13 @@ class MainActivity : Activity() {
 
     private lateinit var voice: JarvisVoice
     private lateinit var speech: JarvisSpeech
-
     private lateinit var status: TextView
     private lateinit var conversation: TextView
+
+    companion object {
+        private const val REQUEST_MODEL = 200
+        private const val REQUEST_MIC = 100
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,6 +65,14 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
         }
 
+        val importButton = Button(this).apply {
+            text = "📁 IMPORT AI MODEL"
+            textSize = 17f
+            setOnClickListener {
+                openModelPicker()
+            }
+        }
+
         val micButton = Button(this).apply {
             text = "🎙 START LISTENING"
             textSize = 17f
@@ -71,6 +85,7 @@ class MainActivity : Activity() {
         layout.addView(subtitle)
         layout.addView(status)
         layout.addView(conversation)
+        layout.addView(importButton)
         layout.addView(micButton)
 
         setContentView(layout)
@@ -79,16 +94,69 @@ class MainActivity : Activity() {
             this,
             onResult = { command ->
                 conversation.text = "आप: $command"
-                status.text = "VOICE RECEIVED"
 
                 val reply = "जी सर, मैंने आपकी बात सुनी।"
                 conversation.append("\n\nJARVIS: $reply")
+                status.text = "VOICE RECEIVED"
                 voice.speak(reply)
             },
             onError = { error ->
                 status.text = error
             }
         )
+    }
+
+    private fun openModelPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+        }
+
+        startActivityForResult(intent, REQUEST_MODEL)
+    }
+
+    @Deprecated("Using Activity result callback")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == REQUEST_MODEL &&
+            resultCode == RESULT_OK
+        ) {
+            val uri: Uri = data?.data ?: return
+
+            status.text = "IMPORTING MODEL..."
+
+            Thread {
+                val success = JarvisModelImporter.importModel(
+                    this,
+                    uri
+                )
+
+                runOnUiThread {
+                    if (success) {
+                        status.text = "MODEL IMPORTED"
+                        conversation.text =
+                            "मॉडल सफलतापूर्वक कॉपी हो गया।"
+                        Toast.makeText(
+                            this,
+                            "AI Model Imported",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else {
+                        status.text = "MODEL IMPORT FAILED"
+                        Toast.makeText(
+                            this,
+                            "मॉडल कॉपी नहीं हो पाया।",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }.start()
+        }
     }
 
     private fun startVoice() {
@@ -98,7 +166,7 @@ class MainActivity : Activity() {
         ) {
             requestPermissions(
                 arrayOf(Manifest.permission.RECORD_AUDIO),
-                100
+                REQUEST_MIC
             )
             return
         }
@@ -113,15 +181,17 @@ class MainActivity : Activity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(
-            requestCode, permissions, grantResults
+            requestCode,
+            permissions,
+            grantResults
         )
 
-        if (requestCode == 100 &&
+        if (requestCode == REQUEST_MIC &&
             grantResults.isNotEmpty() &&
             grantResults[0] == PackageManager.PERMISSION_GRANTED
         ) {
             startVoice()
-        } else {
+        } else if (requestCode == REQUEST_MIC) {
             Toast.makeText(
                 this,
                 "Microphone permission जरूरी है",
@@ -131,8 +201,14 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        speech.stopListening()
-        voice.release()
+        if (::speech.isInitialized) {
+            speech.stopListening()
+        }
+
+        if (::voice.isInitialized) {
+            voice.release()
+        }
+
         super.onDestroy()
     }
 }
