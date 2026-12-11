@@ -15,14 +15,13 @@ class JarvisBrain(context: Context) {
     private val executor = Executors.newSingleThreadExecutor()
 
     private var engine: Engine? = null
-    private var conversation: com.google.ai.edge.litertlm.Conversation? = null
+    private var conversation:
+        com.google.ai.edge.litertlm.Conversation? = null
 
     @Volatile
     private var ready = false
 
-    fun initialize(
-        onStatus: (String) -> Unit
-    ) {
+    fun initialize(onStatus: (String) -> Unit) {
         executor.execute {
             try {
                 val modelFile = File(
@@ -32,23 +31,25 @@ class JarvisBrain(context: Context) {
 
                 if (!modelFile.exists()) {
                     mainHandler.post {
-                        onStatus(
-                            "AI MODEL NOT FOUND. मॉडल अभी जोड़ना बाकी है।"
-                        )
+                        onStatus("AI MODEL NOT FOUND")
                     }
                     return@execute
                 }
 
                 val newEngine = Engine(
                     EngineConfig(
-                        modelPath = modelFile.absolutePath
+                        modelPath = modelFile.absolutePath,
+                        cacheDir = appContext.cacheDir.absolutePath
                     )
                 )
 
                 newEngine.initialize()
 
+                val newConversation =
+                    newEngine.createConversation()
+
                 engine = newEngine
-                conversation = newEngine.createConversation()
+                conversation = newConversation
                 ready = true
 
                 mainHandler.post {
@@ -74,26 +75,22 @@ class JarvisBrain(context: Context) {
         executor.execute {
             if (!ready || conversation == null) {
                 mainHandler.post {
-                    onAnswer(
-                        "जी सर, AI मॉडल अभी तैयार नहीं है।"
-                    )
+                    onAnswer("जी सर, AI मॉडल अभी तैयार नहीं है।")
                 }
                 return@execute
             }
 
             try {
-                val response = conversation!!.sendMessage(question)
-                val answer = response.text
+                val response =
+                    conversation!!.sendMessage(question)
 
                 mainHandler.post {
-                    onAnswer(answer)
+                    onAnswer(response.toString())
                 }
 
             } catch (e: Exception) {
                 mainHandler.post {
-                    onAnswer(
-                        "माफ़ कीजिए सर, जवाब बनाने में समस्या हुई।"
-                    )
+                    onAnswer("जी सर, जवाब बनाने में समस्या हुई।")
                 }
             }
         }
