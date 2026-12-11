@@ -24,3 +24,7 @@ android {
         jvmTarget = "17"
     }
 }
+
+dependencies {
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.9.0")
+}
