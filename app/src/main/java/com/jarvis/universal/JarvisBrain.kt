@@ -29,7 +29,9 @@ class JarvisBrain(context: Context) {
                     "models/jarvis.litertlm"
                 )
 
-                if (!modelFile.exists() || modelFile.length() == 0L) {
+                if (!modelFile.exists() ||
+                    modelFile.length() == 0L
+                ) {
                     handler.post {
                         onStatus("AI MODEL NOT FOUND")
                     }
@@ -84,7 +86,7 @@ class JarvisBrain(context: Context) {
                 val response =
                     conversation!!.sendMessage(question)
 
-                val answer = response.text
+                val answer = response.toString()
 
                 handler.post {
                     onAnswer(answer)
